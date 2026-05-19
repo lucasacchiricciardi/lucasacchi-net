@@ -28,6 +28,16 @@ Mentre i quattro livelli di classificazione convergevano sull'80%, dovevo affron
     <category>book-catalog, automation, debugging, nfs, qnap, infrastructure</category>
   </item>
   <item>
+    <title><![CDATA[8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code]]></title>
+    <link>https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/</link>
+    <guid isPermaLink="true">https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/</guid>
+    <pubDate>Mon, 18 May 2026 00:00:00 GMT</pubDate>
+    <description><![CDATA[Lunedì mattina, apro VS Code per riprendere un progetto Python che gira in WSL2 sulla mia Ubuntu-24.04. Sto lavorando con Claude Code su un set di script di scraping e automazione per un cliente. Cinque minuti dopo, compare quella finestrella che chi usa Remote-WSL conosce a memoria:
+Verrà effettuato un tentativo di riconnessione tra 25 secondi…
+Tre pulsanti: Riconnetti ora, Ricarica finestra, Chiudi. Clicco Riconnetti. Funziona. Due minuti dopo, riappare. Riconnetto, funziona. Altri due minuti,]]></description>
+    <category>WSL, VS Code, Linux, Troubleshooting, Windows, Claude Code</category>
+  </item>
+  <item>
     <title><![CDATA[Ho comprato una RX 7900 XTX su eBay per provare DFlash. Risultato — 2.6x sul Qwen3-8B]]></title>
     <link>https://lucasacchi.net/blog/dflash-xtx-ebay/</link>
     <guid isPermaLink="true">https://lucasacchi.net/blog/dflash-xtx-ebay/</guid>

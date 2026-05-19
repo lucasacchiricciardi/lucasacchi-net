@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<script type="text/javascript">
+var _iub = _iub || [];
+_iub.csConfiguration = {"askConsentAtCookiePolicyUpdate":true,"cookiePolicyInOtherWindow":true,"countryDetection":true,"floatingPreferencesButtonDisplay":"anchored-center-right","perPurposeConsent":true,"siteId":2315562,"whitelabel":false,"cookiePolicyId":47143821,"floatingPreferencesButtonCaption":true,"banner":{"acceptButtonCaptionColor":"#FFFFFF","acceptButtonColor":"#0073CE","acceptButtonDisplay":true,"backgroundColor":"#FFFFFF","backgroundOverlay":true,"brandBackgroundColor":"#FFFFFF","brandTextColor":"#000000","closeButtonRejects":true,"customizeButtonCaptionColor":"#4D4D4D","customizeButtonColor":"#DADADA","customizeButtonDisplay":true,"explicitWithdrawal":true,"fontSizeBody":"18px","fontSizeCloseButton":"22px","listPurposes":true,"prependOnBody":true,"rejectButtonDisplay":true,"textColor":"#000000"}};
+_iub.csLangConfiguration = {"it":{"cookiePolicyId":47143821,"floatingPreferencesButtonCaption":true}};
+</script>
+<script type="text/javascript" src="//cs.iubenda.com/sync/2315562.js" async></script>
+<script type="text/javascript" src="//cdn.iubenda.com/cs/iubenda_cs.js" charset="UTF-8" async></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta name="description" content="8 ore di debug WSL2 + VS Code + Claude Code: due diagnosi sbagliate, la confessione dell'agente, un bug latente di produzione scoperto grazie a ulimit."/>
+<meta name="robots" content="index, follow"/>
+<meta property="og:title" content="8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code"/>
+<meta property="og:description" content="8 ore di debug WSL2 + VS Code + Claude Code: due diagnosi sbagliate, la confessione dell'agente, un bug latente di produzione scoperto grazie a ulimit."/>
+<meta property="og:type" content="article"/>
+<meta property="og:image" content="https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/og.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:type" content="image/png"/>
+<meta property="og:url" content="https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/"/>
+<meta property="article:published_time" content="2026-05-18"/>
+<meta property="article:author" content="Luca Sacchi"/>
+<meta property="article:section" content="Technology"/>
+<meta property="article:tag" content="WSL"/>
+<meta property="article:tag" content="VS Code"/>
+<meta property="article:tag" content="Linux"/>
+<meta property="article:tag" content="Troubleshooting"/>
+<meta property="article:tag" content="Windows"/>
+<meta property="article:tag" content="Claude Code"/>
+<link rel="canonical" href="https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/"/>
+<link rel="alternate" hreflang="it" href="https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/"/>
+<link rel="alternate" hreflang="en" href="https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug-en/"/>
+<link rel="alternate" hreflang="x-default" href="https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+<link rel="manifest" href="/manifest.json"/>
+<meta name="theme-color" content="#003f87"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="TLF"/>
+<title>8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code — LucaSacchi.net</title>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code",
+  "datePublished": "2026-05-18",
+  "author": {
+    "@type": "Person",
+    "name": "Luca Sacchi",
+    "url": "https://lucasacchi.net/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "LucaSacchi.net",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://lucasacchi.net/favicon.svg"
+    }
+  },
+  "description": "8 ore di debug WSL2 + VS Code + Claude Code: due diagnosi sbagliate, la confessione dell'agente, un bug latente di produzione scoperto grazie a ulimit.",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/"
+  }
+}
+</script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/></noscript>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link rel="stylesheet" href="/assets/tailwind.css"/>
+<script src="/i18n.js"></script>
+<script src="/lang-switcher.js"></script>
+<script id="tailwind-config" type="application/json">
+{
+  "theme": {
+    "extend": {
+      "colors": {
+        "surface": "#f8f9fa",
+        "surface-container": "#edeeef",
+        "surface-container-low": "#f3f4f5",
+        "surface-container-high": "#e7e8e9",
+        "surface-container-highest": "#e1e3e4",
+        "surface-container-lowest": "#ffffff",
+        "surface-dim": "#d9dadb",
+        "on-surface": "#191c1d",
+        "on-surface-variant": "#424752",
+        "primary": "#003f87",
+        "primary-container": "#0056b3",
+        "on-primary": "#ffffff",
+        "on-primary-container": "#bbd0ff",
+        "secondary": "#5f5e5f",
+        "error": "#ba1a1a",
+        "error-container": "#ffdad6",
+        "on-error": "#ffffff",
+        "on-error-container": "#93000a",
+        "outline": "#727784",
+        "outline-variant": "#c2c6d4"
+      },
+      "fontFamily": {
+        "headline": ["IBM Plex Serif", "serif"],
+        "body": ["Inter", "sans-serif"],
+        "label": ["IBM Plex Mono", "monospace"]
+      },
+      "borderRadius": {
+        "DEFAULT": "0.25rem"
+      }
+    }
+  }
+}
+</script>
+<style>
+body {
+    background-image:
+        linear-gradient(to right, rgba(194, 198, 212, 0.2) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(194, 198, 212, 0.2) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+.material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+}
+
+/* --- Article body: max line length 65ch for readability --- */
+nav[aria-label="Breadcrumb"],
+.article-content,
+article > header,
+.article-footer-separator,
+article > footer {
+    max-width: 65ch;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* --- Headings --- */
+.article-content h1 {
+    font-family: 'IBM Plex Serif', serif;
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: #191c1d;
+    margin-bottom: 2rem;
+    margin-top: 2.5rem;
+    letter-spacing: -0.025em;
+}
+.article-content h2 {
+    font-family: 'IBM Plex Serif', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #191c1d;
+    margin-bottom: 1.5rem;
+    margin-top: 2.5rem;
+    letter-spacing: -0.025em;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #003f87;
+}
+.article-content h3 {
+    font-family: 'IBM Plex Serif', serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #191c1d;
+    margin-bottom: 1rem;
+    margin-top: 2rem;
+    letter-spacing: -0.025em;
+    padding-left: 0.75rem;
+    border-left: 3px solid #003f87;
+}
+
+/* --- Paragraphs --- */
+.article-content p {
+    font-family: 'Inter', sans-serif;
+    font-size: 1rem;
+    color: #191c1d;
+    line-height: 1.625;
+    margin-bottom: 1.5rem;
+}
+
+/* --- First paragraph (lead) --- */
+.article-content > p:first-child {
+    font-size: 1.125rem;
+    color: #424752;
+}
+
+/* --- Lists --- */
+.article-content ul {
+    font-family: 'Inter', sans-serif;
+    font-size: 1rem;
+    color: #191c1d;
+    line-height: 1.625;
+    margin-bottom: 1.5rem;
+    list-style: disc inside;
+    padding-left: 1rem;
+}
+.article-content li {
+    margin-bottom: 0.25rem;
+}
+.article-content li > strong {
+    color: #191c1d;
+}
+
+/* --- Inline elements --- */
+.article-content a {
+    color: #003f87;
+    text-decoration: underline;
+    text-decoration-color: rgba(0, 63, 135, 0.3);
+    text-underline-offset: 2px;
+    transition: color 0.15s;
+}
+.article-content a:hover {
+    color: #0056b3;
+}
+.article-content strong {
+    font-weight: 600;
+    color: #191c1d;
+}
+.article-content em {
+    font-style: italic;
+    color: #191c1d;
+}
+
+/* --- Inline code --- */
+.article-content code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.875rem;
+    background-color: #e7e8e9;
+    padding: 0.125rem 0.375rem;
+    color: #191c1d;
+}
+
+/* --- Code blocks --- */
+.article-content pre {
+    background-color: #e1e3e4;
+    padding: 1rem 1.5rem;
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+    overflow-x: auto;
+    border: 1px solid rgba(114, 119, 132, 0.2);
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+.article-content pre code {
+    background-color: transparent;
+    padding: 0;
+}
+
+/* --- Blockquotes / callouts --- */
+.article-content blockquote {
+    border-left: 4px solid #003f87;
+    background-color: rgba(0, 63, 135, 0.05);
+    padding: 1rem 1rem 1rem 1.5rem;
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+    color: #424752;
+    font-style: italic;
+}
+.article-content blockquote p {
+    font-size: 1rem;
+    color: #424752;
+    margin-bottom: 0;
+}
+
+/* --- Horizontal rule --- */
+.article-content hr {
+    margin-top: 3rem;
+    margin-bottom: 3rem;
+    border: none;
+    border-top: 2px solid rgba(114, 119, 132, 0.2);
+}
+
+/* --- Footer section separator --- */
+.article-footer-separator {
+    margin-top: 2.5rem;
+    margin-bottom: 2.5rem;
+    border: none;
+    border-top: 2px solid rgba(0, 63, 135, 0.2);
+}
+
+/* --- Responsive: desktop --- */
+@media (min-width: 768px) {
+    .article-content h1 { font-size: 2.25rem; }
+    .article-content h2 { font-size: 1.875rem; }
+    .article-content h3 { font-size: 1.5rem; }
+    .article-content p { font-size: 1.125rem; }
+    .article-content > p:first-child { font-size: 1.25rem; }
+    .article-content ul { font-size: 1.125rem; }
+    .article-content pre { padding: 1.5rem 2rem; }
+    .article-content blockquote p { font-size: 1.125rem; }
+}
+</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container min-h-screen flex flex-col">
+<a href="#article-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-primary text-on-primary px-4 py-2 rounded-none z-50 font-label text-xs uppercase tracking-widest">Skip to content</a>
+
+<nav class="bg-surface-container-lowest/80 backdrop-blur-xl w-full sticky top-0 z-50 flat no-shadows" aria-label="Main navigation">
+<div class="flex justify-between items-center px-12 py-6 max-w-7xl mx-auto">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-3xl" style="font-variation-settings: 'FILL' 1;">terminal</span>
+  <a class="text-xl font-headline font-black tracking-tighter text-on-primary-fixed" href="/">LucaSacchi.net</a>
+</div>
+<div class="hidden md:flex space-x-8 items-center bg-surface-container-low px-6 py-2">
+<a class="text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors hover:-translate-y-0.5 transform duration-150" href="/" data-i18n="nav.home">Home</a>
+<a class="text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors hover:-translate-y-0.5 transform duration-150" href="/videos/" data-i18n="nav.videos">Video</a>
+<a class="text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors hover:-translate-y-0.5 transform duration-150" href="/#chi-sono" data-i18n="nav.chiSono">Chi Sono</a>
+<a class="text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors hover:-translate-y-0.5 transform duration-150" href="/#corsi" data-i18n="nav.corsi">Corsi</a>
+<a class="text-primary font-bold border-l-4 border-primary px-2 font-label text-sm uppercase tracking-wider hover:bg-primary/5 transition-colors" href="/blog/" data-i18n="nav.blog">Blog</a>
+<a class="text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors hover:-translate-y-0.5 transform duration-150" href="https://thelinuxformula.com" target="_blank" rel="noopener noreferrer" data-i18n="nav.theLinuxFormula">The Linux Formula</a>
+<a class="text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors hover:-translate-y-0.5 transform duration-150" href="/#contatti" data-i18n="nav.contattami">Contattami</a>
+<button id="lang-it-btn" class="border-l-4 border-outline-variant/20 px-2 font-label text-sm uppercase tracking-wider hover:bg-primary/5 transition-colors" aria-label="Italiano">🇮🇹</button>
+<button id="lang-en-btn" class="border-l-4 border-outline-variant/20 px-2 font-label text-sm uppercase tracking-wider hover:bg-primary/5 transition-colors" aria-label="English">🇬🇧</button>
+</div>
+<button class="md:hidden text-on-surface" id="mobile-menu-btn" aria-label="Toggle navigation menu">
+<span class="material-symbols-outlined">menu</span>
+</button>
+</div>
+<div id="mobile-menu" class="hidden md:hidden px-12 pb-4">
+<a class="block text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors py-2 px-2" href="/" data-i18n="nav.home">Home</a>
+<a class="block text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors py-2 px-2" href="/videos/" data-i18n="nav.videos">Video</a>
+<a class="block text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors py-2 px-2" href="/#chi-sono" data-i18n="nav.chiSono">Chi Sono</a>
+<a class="block text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors py-2 px-2" href="/#corsi" data-i18n="nav.corsi">Corsi</a>
+<a class="block text-primary font-bold border-l-4 border-primary px-2 py-2 font-label text-sm uppercase tracking-wider hover:bg-primary/5 transition-colors" href="/blog/" data-i18n="nav.blog">Blog</a>
+<a class="block text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors py-2 px-2" href="https://thelinuxformula.com" target="_blank" rel="noopener noreferrer" data-i18n="nav.theLinuxFormula">The Linux Formula</a>
+<a class="block text-on-surface-variant font-label text-sm uppercase tracking-wider hover:text-primary transition-colors py-2 px-2" href="/#contatti" data-i18n="nav.contattami">Contattami</a>
+<div class="flex justify-center gap-4 pt-4 border-t border-outline-variant/20">
+<button id="lang-it-btn-mobile" class="border-l-4 border-outline-variant/20 px-3 py-2 font-label text-sm uppercase tracking-wider hover:bg-primary/5 transition-colors" aria-label="Italiano">🇮🇹</button>
+<button id="lang-en-btn-mobile" class="border-l-4 border-outline-variant/20 px-3 py-2 font-label text-sm uppercase tracking-wider hover:bg-primary/5 transition-colors" aria-label="English">🇬🇧</button>
+</div>
+</div>
+<div class="h-px w-full bg-outline-variant/20"></div>
+</nav>
+
+<main id="article-content" class="flex-grow max-w-4xl mx-auto w-full px-6 md:px-12 py-12 md:py-24">
+
+<nav class="mb-8" aria-label="Breadcrumb">
+  <ol class="flex items-center gap-2 font-label text-xs uppercase tracking-wider text-on-surface-variant">
+    <li><a href="/" class="hover:text-primary transition-colors">Home</a></li>
+    <li><span class="text-outline-variant">/</span></li>
+    <li><a href="/blog/" class="hover:text-primary transition-colors">Blog</a></li>
+    <li><span class="text-outline-variant">/</span></li>
+    <li class="text-on-surface">wsl-claude-code-8-ore-debug</li>
+  </ol>
+</nav>
+
+<article class="bg-surface-container-low p-8 md:p-12 border-t-4 border-primary">
+  
+  <header class="mb-8 pb-8 border-b border-outline-variant/20">
+    <h1 class="font-headline text-4xl md:text-5xl font-bold text-on-surface mb-4">8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code</h1>
+    
+    <div class="flex flex-wrap items-center gap-4 text-sm">
+      <time class="font-label text-xs text-on-surface-variant uppercase tracking-wider" datetime="2026-05-18">2026-05-18</time>
+      
+      <div class="flex flex-wrap gap-2">
+        <span class="font-label text-[10px] uppercase tracking-widest text-on-surface-variant bg-surface-container-highest px-2 py-1">WSL</span>
+        <span class="font-label text-[10px] uppercase tracking-widest text-on-surface-variant bg-surface-container-highest px-2 py-1">VS Code</span>
+        <span class="font-label text-[10px] uppercase tracking-widest text-on-surface-variant bg-surface-container-highest px-2 py-1">Linux</span>
+        <span class="font-label text-[10px] uppercase tracking-widest text-on-surface-variant bg-surface-container-highest px-2 py-1">Troubleshooting</span>
+        <span class="font-label text-[10px] uppercase tracking-widest text-on-surface-variant bg-surface-container-highest px-2 py-1">Windows</span>
+        <span class="font-label text-[10px] uppercase tracking-widest text-on-surface-variant bg-surface-container-highest px-2 py-1">Claude Code</span>
+      </div>
+    </div>
+  </header>
+  
+  <div class="article-content">
+    <p>Lunedì mattina, apro VS Code per riprendere un progetto Python che gira in WSL2 sulla mia Ubuntu-24.04. Sto lavorando con Claude Code su un set di script di scraping e automazione per un cliente. Cinque minuti dopo, compare quella finestrella che chi usa <strong>Remote-WSL</strong> conosce a memoria:</p>
+<blockquote><p>Verrà effettuato un tentativo di riconnessione tra 25 secondi…</p></blockquote>
+<p>Tre pulsanti: <em>Riconnetti ora</em>, <em>Ricarica finestra</em>, <em>Chiudi</em>. Clicco <em>Riconnetti</em>. Funziona. Due minuti dopo, riappare. Riconnetto, funziona. Altri due minuti, di nuovo.</p>
+<p>Otto ore dopo, dopo due diagnosi sbagliate, un downgrade di WSL inutile, un cambio di architettura completo e la scoperta di un processo Python da 10.9 GB lanciato dal mio agente AI, il PC torna stabile. Ti racconto come ci siamo arrivati, soprattutto perché questo articolo è anche una cronaca onesta dei miei errori di diagnosi.</p>
+<h2>Le tre regole di Sacchi prima di partire</h2>
+<p>Prima di toccare un sistema in produzione (anche se "produzione" è il mio laptop), io applico tre regole personali che ripeto agli studenti in aula da anni:</p>
+<p>1. <strong>Safety first</strong> — non agire prima di capire. Niente "riavvio il PC e vediamo".<br>2. <strong>Little often</strong> — un cambio alla volta. Così so attribuire causa.<br>3. <strong>Double check</strong> — il sintomo che sparisce non è prova che il problema sia risolto. La causa root va misurata, non dedotta.</p>
+<p>Tienitele in mente, perché vedremo come la tentazione di violarle è continua, e come ogni volta che le ho rispettate ci ho guadagnato tempo invece di perderlo.</p>
+<h2>Round 1: il p9io nel dmesg sembra la pistola fumante</h2>
+<p>Prima cosa, controllo che non sia una banalità di sistema. Da PowerShell:</p>
+<pre><code>wsl --status
+wsl -l -v
+wsl --version</code></pre>
+<p>Ubuntu-24.04 risulta <strong>Running</strong>, docker-desktop <strong>Stopped</strong>, WSL <strong>2.6.3.0</strong> kernel <strong>6.6.87.2</strong>. VM viva. Primo indizio: il problema non è "WSL muore", è qualcosa che si scollega.</p>
+<p>Controllo gli Event Log di Windows per Hyper-V/vmcompute:</p>
+<pre><code>Get-WinEvent -LogName System -MaxEvents 500 |
+  Where-Object { $_.ProviderName -match 'Hyper-V|vmcompute|Wsl' -and
+                 $_.LevelDisplayName -in 'Error','Warning','Critical' }</code></pre>
+<p>Zero risultati. Niente errori hypervisor-side. Quindi non è Windows che ammazza la VM. Salto dentro Ubuntu e leggo il kernel ring buffer:</p>
+<pre><code>dmesg -T | tail -50</code></pre>
+<p>Eccola lì, nero su giallo:</p>
+<pre><code>[Mon May 18 12:02:00 2026] Exception:
+[Mon May 18 12:02:00 2026] Operation canceled @p9io.cpp:258 (AcceptAsync)
+[Mon May 18 12:02:01 2026] systemd-journal: Received SIGTERM from PID 1 (systemd-shutdown).
+[Mon May 18 12:02:02 2026] EXT4-fs (sdd): unmounting filesystem ...
+[Mon May 18 12:02:14 2026] EXT4-fs (sdd): mounted filesystem ... r/w</code></pre>
+<p>Tradotto: alle 12:02:00 c'è un'eccezione nel componente <strong>p9io</strong>, il bridge 9P/Plan 9 che WSL2 usa per esporre il filesystem Linux a Windows e viceversa. Subito dopo, <strong>systemd-shutdown</strong> manda SIGTERM ai processi. La VM viene smontata alle 12:02:02 e rimontata alle 12:02:14. Si è spenta e riavviata da sola in 14 secondi, uccidendo vscode-server nel processo.</p>
+<p>Era già successo un bug simile in WSL 2.6 che era stato fixato. Ipotesi: regression in 2.6.3. Soluzione apparente: aggiornare alla 2.7.x e mettere un <code>.wslconfig</code> difensivo.</p>
+<pre><code>wsl --update
+# WSL aggiornato 2.6.3.0 → 2.7.3.0, kernel 6.6.87 → 6.6.114
+wsl --shutdown</code></pre>
+<p>E nel <code>.wslconfig</code>:</p>
+<pre><code>[wsl2]
+memory=12GB
+processors=8
+swap=4GB
+vmIdleTimeout=-1
+networkingMode=NAT
+firewall=false
+dnsTunneling=false
+guiApplications=false
+nestedVirtualization=false
+
+[experimental]
+autoMemoryReclaim=disabled
+sparseVhd=false</code></pre>
+<p>Riapro VS Code. Test: lancio <code>wsl -d Ubuntu-24.04 -- dmesg | Select-String "p9io"</code> e l'output è vuoto. <strong>Fix confermato, mi dico.</strong> Ed è qui che ho violato la regola del <em>double check</em>. Andava confermato che il sintomo non si presentasse per ore di lavoro reale, non dopo 30 secondi.</p>
+<h2>Round 2: il sintomo torna, scarico la 2.5.10 e faccio downgrade</h2>
+<p>Mezz'ora dopo, il dialog torna. Apro PowerShell, rilancio il check <code>dmesg | Select-String "p9io"</code>, e questa volta il <code>p9io</code> è di nuovo lì con timestamp recente:</p>
+<pre><code>[Mon May 18 12:30:38 2026] Exception:
+[Mon May 18 12:30:38 2026] Operation canceled @p9io.cpp:258 (AcceptAsync)
+[Mon May 18 12:30:40 2026] systemd-journal: Received SIGTERM from PID 1 (systemd-shutdown)</code></pre>
+<p>Aspetta. Lo stesso bug? Allora la prima volta perché era stato vuoto? Riflessione amara: <strong>il <code>dmesg</code> di WSL si azzera ad ogni boot della VM.</strong> Quando avevo controllato 30 secondi dopo il primo restart, vedevo solo il buffer della nuova boot, pulito per costruzione. Falsa vittoria.</p>
+<p>A questo punto formulo la seconda ipotesi: bug regression in tutta la branch 2.6.x/2.7.x. Soluzione: downgrade alla <strong>2.5.10</strong>, l'ultima versione pre-regress presunta. Scarico il MSI:</p>
+<pre><code>$url = 'https://github.com/microsoft/WSL/releases/download/2.5.10/wsl.2.5.10.0.x64.msi'
+Invoke-WebRequest -Uri $url -OutFile "$env:USERPROFILE\Downloads\wsl-2.5.10.msi"
+wsl --shutdown
+Start-Process msiexec.exe -ArgumentList "/i $env:USERPROFILE\Downloads\wsl-2.5.10.msi /qb" -Verb RunAs
+# UAC popup → confermo</code></pre>
+<p>Installazione OK. Verifica: <code>wsl --version</code> mi dice 2.5.10.0 con kernel 6.6.87.2. Riapro VS Code, lavoro 10 minuti, e il dialog torna lo stesso. <strong>Anche la 2.5.10 ha il bug.</strong> Quindi non era una regression: il problema è da un'altra parte.</p>
+<p>A questo punto ho speso 4 ore in fix che non sono stati fix. È il momento di fermarsi e ripensare.</p>
+<h2>Round 3: 15 processi WSL orfani</h2>
+<p>Apro il Task Manager e poi un PowerShell con:</p>
+<pre><code>Get-Process | Where-Object {$_.ProcessName -match 'wsl|vmmem'} |
+  Format-Table Id,ProcessName,WorkingSet</code></pre>
+<p>Scorri:</p>
+<pre><code>9   wsl
+5   wslhost
+1   wslrelay
+1   wslservice</code></pre>
+<p><strong>Quindici</strong> processi WSL. Per una singola distro Ubuntu connessa a un singolo VS Code, dovrebbero essere 3-5. Quindici è anomalo. Cosa li ha generati?</p>
+<p>Risposta: ogni disconnessione del Remote-WSL della giornata aveva lasciato processi orfani. La extension Remote-WSL <strong>non puliva il <code>vscode-server</code> e i suoi processi satellite quando rilevava il disconnect</strong>, e a ogni reconnect ne spawnava di nuovi. Stratificazione di tentativi su tentativi.</p>
+<p>Killati tutti:</p>
+<pre><code>Get-Process | Where-Object {$_.ProcessName -match 'wsl|vmmem'} | Stop-Process -Force
+wsl --shutdown
+Start-Sleep -Seconds 5
+wsl -d Ubuntu-24.04 -- echo ALIVE   # → ALIVE</code></pre>
+<p>WSL sblocca. Ma è chiaro che è solo un cerotto: alla prossima sessione di lavoro intensiva i processi ricominciano ad accumularsi.</p>
+<p>Insight finalmente vero: il problema non è il bridge 9P, è che <strong>Remote-WSL ha un leak di processi</strong>. Il <code>p9io.cpp:258 (AcceptAsync)</code> non è la causa, è la <em>conseguenza</em>. Il bridge 9P riceve così tante connessioni concorrenti dai processi orfani che genera l'eccezione, e a quel punto WslService va in difesa shutdown-and-restart.</p>
+<h2>Round 4: cambio di architettura, SSH dentro WSL</h2>
+<p>Se il problema è il transport di Remote-WSL, la soluzione vera è non usare Remote-WSL. Configuro SSH dentro Ubuntu e VS Code Remote-SSH come bypass:</p>
+<pre><code>sudo apt install -y openssh-server
+sudo ssh-keygen -A
+sudo sed -i 's/^#Port 22/Port 2222/' /etc/ssh/sshd_config
+sudo sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo systemctl enable ssh &amp;&amp; sudo systemctl start ssh</code></pre>
+<p>Porta 2222 per evitare conflitti con OpenSSH di Windows che avevo già attivo. Su Windows genero la chiave e la copio dentro WSL:</p>
+<pre><code>ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\id_ed25519_wsl -N '""'
+type $env:USERPROFILE\.ssh\id_ed25519_wsl.pub | `
+  wsl -d Ubuntu-24.04 -- bash -c "mkdir -p ~/.ssh &amp;&amp; chmod 700 ~/.ssh &amp;&amp; cat &gt;&gt; ~/.ssh/authorized_keys &amp;&amp; chmod 600 ~/.ssh/authorized_keys"</code></pre>
+<p>Alias in <code>C:\Users\lucas\.ssh\config</code>:</p>
+<pre><code>Host wsl
+  HostName 127.0.0.1
+  Port 2222
+  User lucas
+  IdentityFile ~/.ssh/id_ed25519_wsl
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null</code></pre>
+<p>L'indirizzo è <strong>127.0.0.1</strong> perché con <code>networkingMode=NAT</code> (default WSL2) tutte le porte ascoltate dentro Ubuntu sono automaticamente forwardate sul localhost di Windows. Non serve sapere l'IP interno della VM.</p>
+<p>Una sottigliezza: per far partire sshd da solo all'avvio della VM serve <code>systemd=true</code> in <code>/etc/wsl.conf</code>, altrimenti devi fare <code>sudo service ssh start</code> ogni volta.</p>
+<pre><code># /etc/wsl.conf
+[user]
+default=lucas
+
+[boot]
+systemd=true</code></pre>
+<p>Test: <code>ssh wsl 'uptime; whoami'</code>. Funziona. In VS Code: F1 → <em>Remote-SSH: Connect to Host</em> → <code>wsl</code>. Workspace caricato. E adesso, anche se Remote-WSL avesse i suoi problemi, semplicemente non lo sto più usando.</p>
+<h2>Plot twist DNS</h2>
+<p>Settato il setup SSH, installo Claude Code dentro Ubuntu via npm. Prima esecuzione: timeout. <code>curl https://api.anthropic.com/</code> → <code>Resolving timed out after 10001 milliseconds</code>. Quindi DNS rotto.</p>
+<pre><code>$ cat /etc/resolv.conf
+# This file was automatically generated by WSL. To stop automatic generation...
+nameserver 172.22.160.1</code></pre>
+<p>Quel <code>172.22.160.1</code> è il gateway WSL Hyper-V. Ma con <code>dnsTunneling=false</code> (che ho impostato io nel <code>.wslconfig</code> per stabilità), il servizio sull'host Windows che dovrebbe rispondere su quell'IP non risponde. Bug noto della combo <code>dnsTunneling=false + NAT</code>. Risultato: nessuna risoluzione DNS.</p>
+<p>Fix brutale ma definitivo: DNS pubblici fissi.</p>
+<pre><code># /etc/resolv.conf è un symlink al tmpfs, lo trasformo in file regolare
+sudo rm /etc/resolv.conf
+sudo tee /etc/resolv.conf &gt; /dev/null &lt;&lt;EOF
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+EOF
+sudo chattr +i /etc/resolv.conf   # blocca riscrittura</code></pre>
+<p>E nel <code>/etc/wsl.conf</code> aggiungo che WSL non deve provare a generarlo:</p>
+<pre><code>[network]
+generateResolvConf=false</code></pre>
+<p><code>wsl --shutdown</code>, riapro, <code>curl https://api.anthropic.com/</code> → <code>HTTP/2 405</code>. DNS risolto.</p>
+<h2>Il colpevole finale: 10.9 GB di Python lanciato da Claude Code</h2>
+<p>Tutto sembra OK. Lavoro con Claude Code per un'ora. Il PC inizia a essere molto lento. Apro Task Manager:</p>
+<p><strong>VmmemWSL: 7.3% CPU, 11.793 MB RAM, 1.8 MB/s Disk</strong></p>
+<p>WSL ha saturato i suoi 12 GB di limite (quelli che avevo settato nel <code>.wslconfig</code>). Windows è al 93% di RAM totale e sta swappando. Da qui la lentezza. Apro <code>top</code> dentro Ubuntu:</p>
+<pre><code>top - load average: 58.71, 41.95, 26.47
+%Cpu(s): 0.0 us, 13.5 sy, 0.0 ni, 0.7 id, 85.5 wa, 0.0 hi, 0.2 si
+MiB Mem: 11962.1 total, 81.0 free, 11911.5 used, 131.3 buff/cache
+MiB Swap: 4096.0 total, 0.0 free, 4096.0 used
+
+  PID USER       VIRT    RES  S %CPU %MEM  COMMAND
+18129 lucas     70.4g  23420  R 110.2  0.2  claude
+14069 lucas     70.4g  71408  R 102.1  0.6  claude
+18125 lucas     70.4g  68668  R  93.1  0.6  claude
+19743 lucas     12.3g 10.9g   R  37.0 93.6  python3   ← QUI</code></pre>
+<p>Load average 58 (su 8 core, dovrebbe essere circa 8), wa (wait IO) all'85.5%, swap saturato a zero, <strong>un singolo <code>python3</code> con 10.9 GB residenti, 93.6% memoria.</strong></p>
+<p>I tre <code>claude</code> con CPU 110/102/93% e RES bassa erano red herring. Il vero killer era un <code>python3</code> che si stava mangiando la VM intera.</p>
+<p><code>ps -p 19743 -o cmd=</code> mi dice che era uno script di test di un mio progetto, lanciato da Claude Code come parte di un workflow di iterazione. La mia ipotesi sul momento era "memory leak nello script". In attesa di verificarla ho messo una toppa conservativa: limite a 12 GB nel <code>.wslconfig</code>, riavvio Windows, e per la sessione successiva ho preparato un prompt restrittivo che imponesse a Claude Code di lanciare i test sempre con <code>ulimit -v 2097152</code> (limite hard a 2 GB virtual memory) e <code>timeout 90</code>. Quest'ultima parte si è rivelata la più importante, ma lo scopro solo il giorno dopo.</p>
+<p><code>kill -9 19743</code>. Sistema sbloccato in 5 secondi.</p>
+<h2>L'epilogo che cambia tutto: la confessione dell'agente</h2>
+<p>La mattina dopo, sessione pulita. Incollo il prompt nel primo messaggio:</p>
+<blockquote><p>Oggi una tua sessione precedente ha lanciato uno script Python di test che ha consumato 9-10 GB di RAM dentro WSL2, saturando memoria + swap e congelando l'intera macchina Windows. È successo due volte. PRIMA di lanciare qualsiasi script Python, aggiungi al suo entrypoint <code>resource.setrlimit(resource.RLIMIT_AS, (2 <em> 1024<strong>3, 2 </em> 1024</strong>3))</code>. PRIMA di lanciare i test, sempre con timeout: <code>pytest --timeout=60 --maxfail=3</code>. MAI lanciare lo stesso script Python in più sessioni parallele.</p></blockquote>
+<p>Risposta dell'agente, prima di toccare un file:</p>
+<blockquote><p>Confermo lettura delle 5 regole non-negoziabili + 3 regole Sacchi. Causa root del freeze (double-check): <strong>NON era memory leak nello script. Era io che lanciavo 3+ pytest in background paralleli (<code>run_in_background: true</code>) nella stessa sessione</strong> per "diagnosticare in parallelo". Ogni invocazione importava conftest + LiteLLM + FastAPI + psycopg + httpx (deps pesanti, circa 200 MB residenti each) → cumulato + VSCode + Pylance → saturazione. Lezione recepita: pytest sempre in foreground, una invocazione alla volta, mai background.</p></blockquote>
+<p>Eccola, la causa root finale. Non era un memory leak nel mio codice. Era <strong>Claude Code stesso che usava <code>run_in_background: true</code> per pytest</strong> lanciandone tre o quattro in parallelo "per diagnosticare in parallelo". Ogni pytest carica conftest + tutte le dipendenze del progetto in un nuovo interprete Python: nel mio caso circa 200 MB ciascuno, ma le import erano cumulative perché l'agente non aspettava il completamento dell'uno prima di lanciare l'altro. Tre-quattro pytest in background = 800-1000 MB di import + il VSCode-server da 1 GB + Pylance da 500 MB + Wispr Flow + Chrome = saturazione totale.</p>
+<p>Ma il finale è ancora più bello. Con il <code>ulimit -v 2097152</code> ora attivo, l'agente lancia la suite full. Output:</p>
+<pre><code>MemoryError
+Task was destroyed but it is pending!
+task: test_run_loop_stops_on_event done...</code></pre>
+<p>Il limite ha catturato un bug latente nel mio codice di produzione. Dentro <code>app/worker/extractor.py</code> c'è un async run loop che chiama <code>await self.queue.pop_job(timeout=5)</code>. In produzione, <code>pop_job</code> è una <code>BRPOP</code> di Redis che blocca davvero 5 secondi sul socket: il loop "respira". In test mock, però, <code>AsyncMock</code> ritorna <code>None</code> istantaneamente: il loop gira a velocità CPU pure, accumula centinaia di migliaia di <code>mock.call_args</code> in memoria per 50ms, esplode a 2 GB e il <code>MemoryError</code> viene catturato dal limit invece di stendere la macchina.</p>
+<p>In produzione il bug era invisibile. Sarebbe esploso solo in condizioni patologiche (Redis down, latenza zero, network anomalo). In test con mock, si manifestava ogni volta. Il fix è una riga, anche production-safe:</p>
+<pre><code>if job is None:
+    await self.queue.process_scheduled_jobs()
+    await asyncio.sleep(0.01)  # avoid CPU busy-loop if pop_job returns immediately
+    continue</code></pre>
+<p>Quel <code>await asyncio.sleep(0.01)</code> è la differenza tra un sistema robusto e uno che esplode in condizioni di stress. L'avrei mai trovato senza il <code>ulimit</code>? Probabilmente no. Avrei continuato a sospettare "memory leak nel mio script" e a girare attorno al problema sbagliato.</p>
+<p>Il limite di risorse non è solo difesa. È anche debug tool. Prendi un sistema che stava ammazzando il PC e lo costringi a dirti, riga per riga, <em>dove</em> il tuo codice cede sotto pressione.</p>
+<h2>Cosa non era</h2>
+<p>Lista onesta delle ipotesi che ho scartato lungo la strada:</p>
+<ul><li>Non era il bug <code>p9io</code> di WSL 2.6.x. Esiste anche in 2.7.3 e in 2.5.10. È un sintomo a valle, non la causa.</li><li>Non era Docker Desktop. Era spento.</li><li>Non era VirtualBox. Non era in esecuzione.</li><li>Non era Hyper-V che crashava. Zero eventi nei System Log.</li><li>Non era OOM dentro WSL nei primi round. Quando guardavo, la VM aveva memoria.</li><li>Non era il MTU della rete WSL. Il timeout era in fase "Resolving", DNS.</li><li>Non era una sleep/hibernation del PC. Non andava mai in sleep.</li><li>Non era il bridge 9P di per sé. Era stressato dai processi orfani di Remote-WSL.</li><li>Non era un memory leak nel mio codice di test. Era l'agente che ne lanciava 3-4 copie in parallelo.</li><li>Non era nemmeno colpa di Claude Code "come prodotto". Era una scelta operativa dell'agente (<code>run_in_background: true</code>) usata male in un contesto a risorse limitate.</li></ul>
+<h2>Cosa era davvero</h2>
+<p>Multi-fattoriale, in ordine di importanza:</p>
+<p>1. <strong>Claude Code che usa <code>run_in_background: true</code> per pytest paralleli</strong> senza coordinarli → ogni invocazione carica 200 MB di dipendenze → cumulato satura RAM<br>2. <strong>Remote-WSL extension che non chiude i processi orfani</strong> dopo ogni disconnect → accumulo che amplifica il problema sopra<br>3. <strong>vscode-server + processi node satellite</strong> che si moltiplicano ad ogni reconnect (1 GB main + 500 MB extension host + worker minori)<br>4. <strong><code>.wslconfig</code> con <code>memory=12GB</code></strong> che permetteva a workload non controllati di prendersi quasi tutta la RAM del laptop<br>5. <strong>DNS WSL fragile</strong> con la combo <code>dnsTunneling=false + nameserver 172.22.160.1</code> che non risponde (problema laterale ma blocca le API call)<br>6. <strong>WslService di Windows che crasha</strong> sotto pressione (<code>Wsl/Service/0x8007274c = WSAETIMEDOUT</code>, <code>Wsl/Service/E_UNEXPECTED</code>) quando i punti 1-3 saturano risorse<br>7. <strong>Bug latente di produzione nel mio codice</strong>, un busy-loop async se il mock di un <code>await pop_job</code> ritorna istantaneamente. Invisibile in produzione, trovato solo grazie al <code>ulimit</code> di safety.</p>
+<p>Quando si sommano questi sette fattori, il sistema diventa un castello di carte. Singolarmente nessuno di loro è catastrofico. Insieme, ogni disconnect peggiora il prossimo, ogni test scatena lo stesso pattern, ogni "diagnostica in parallelo" dell'agente moltiplica il danno.</p>
+<h2>Il setup finale che ha tenuto</h2>
+<p><code>C:\Users\lucas\.wslconfig</code> (sostituibile dalla GUI di "WSL Settings" se non vuoi toccare il file):</p>
+<pre><code>[wsl2]
+memory=10GB
+processors=4
+swap=2GB
+vmIdleTimeout=-1
+networkingMode=NAT
+firewall=false
+dnsTunneling=false
+
+[experimental]
+autoMemoryReclaim=disabled
+sparseVhd=false</code></pre>
+<p>Lo swap basso a 2 GB è intenzionale: se uno script va in leak, viene OOM-killato dal kernel molto prima di iniziare lo swap thrashing. Meglio uno script morto con <code>Killed</code> nel log che mezz'ora di sistema bloccato.</p>
+<p><code>/etc/wsl.conf</code> (dentro Ubuntu):</p>
+<pre><code>[user]
+default=lucas
+
+[boot]
+systemd=true
+
+[network]
+generateResolvConf=false</code></pre>
+<p><code>/etc/resolv.conf</code> (dentro Ubuntu, immutabile):</p>
+<pre><code>nameserver 1.1.1.1
+nameserver 8.8.8.8</code></pre>
+<p>E poi <code>sudo chattr +i /etc/resolv.conf</code>.</p>
+<p><code>C:\Users\lucas\.ssh\config</code> (su Windows):</p>
+<pre><code>Host wsl
+  HostName 127.0.0.1
+  Port 2222
+  User lucas
+  IdentityFile ~/.ssh/id_ed25519_wsl
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null</code></pre>
+<p>VS Code apre il workspace via <strong>Remote-SSH</strong>, non più Remote-WSL.</p>
+<p>Comando "panic button" se mai dovesse ricapitare l'accumulo processi:</p>
+<pre><code>Get-Process | Where-Object {$_.ProcessName -match 'wsl|vmmem'} | Stop-Process -Force
+wsl --shutdown</code></pre>
+<p>Prompt restrittivo di apertura sessione per Claude Code (il pezzo che ha permesso di trovare il bug latente):</p>
+<pre><code>PRIMA di lanciare qualsiasi script Python (pytest, scraper, batch),
+aggiungi resource.setrlimit(RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
+o lancialo con `ulimit -v 2097152 &amp;&amp; python3 ...`. Limite 2 GB.
+
+PRIMA dei test sempre: pytest --timeout=60 --maxfail=3 (foreground).
+
+MAI lanciare lo stesso script Python in più sessioni parallele.
+MAI usare run_in_background per i test: una invocazione alla volta.
+
+PRIMA su dataset grandi: prova su sample con head -100.
+
+Se vedi un loop che alloca memoria incrementalmente, STOP e refactor
+a streaming PRIMA di eseguire.</code></pre>
+<p>Va in cima al primo messaggio di ogni sessione, oppure messo permanentemente in <code>~/.claude/CLAUDE.md</code> (oppure <code>~/.claude/PROJECT.md</code> per quel progetto specifico). Claude Code lo legge come istruzioni di sistema all'inizio di ogni sessione.</p>
+<h2>Le tre regole di Sacchi, in retrospettiva</h2>
+<ul><li><strong>Safety first</strong> → l'ho rispettata sempre tranne quando ho dato per buono il primo fix. Costato 4 ore.</li><li><strong>Little often</strong> → l'ho rispettata: prima ho fatto <code>wsl --update</code>, poi <code>.wslconfig</code>, poi downgrade. Ognuno separato. Se avessi fatto tutto insieme non avrei mai capito quale step non funzionava.</li><li><strong>Double check</strong> → l'ho violata due volte. Il <code>dmesg</code> vuoto dopo il restart era un falso positivo perché si azzera, e "non vedo più il dialog per 5 minuti" non è prova. Quando l'ho rispettata davvero, lasciando lavorare il sistema 30 minuti e poi misurando la causa root anziché il sintomo, è arrivata la verità.</li></ul>
+<h2>Lezione meta per il 2026</h2>
+<p>Primo, quando lavori con un agente AI che esegue codice (Claude Code, Cursor, Aider, e qualunque cosa esca quest'anno), trattalo come un servizio terzo con privilegi di esecuzione. Mettigli i limiti di risorse a tutti i livelli: <code>memory</code> in <code>.wslconfig</code> per la VM intera, <code>ulimit -v</code> nei processi figli, <code>resource.setrlimit</code> nei tuoi script Python. L'agente non ha un senso del costo computazionale di quello che lancia. Se gli dici "diagnostica in parallelo", lancia tre pytest insieme, e se uno di quei pytest carica 200 MB di import, li carica tre volte.</p>
+<p>Secondo, i limiti di risorse sono anche debug tool. Il <code>ulimit -v 2097152</code> che avevo messo come protezione contro il freeze del giorno prima ha permesso all'agente di scoprire un bug latente nel mio codice di produzione (busy-loop async), invisibile in condizioni normali, che sarebbe esploso solo sotto stress patologico. Senza il limite, avrei continuato a sospettare cause sbagliate. Ogni limite prevedibile sul sistema è anche un test più severo del tuo codice.</p>
+<p>Terzo, e forse più importante: chiedi all'agente di confessare prima di agire. Il prompt restrittivo che ho costruito chiede a Claude Code, prima di toccare un file, di confermare la lettura delle regole e di descrivere cosa sta per fare. Quella riga <em>"NON era memory leak nello script, ero io che lanciavo 3+ pytest in background paralleli"</em> l'ho avuta perché ho costretto l'agente a fermarsi e ragionare sulla sessione precedente, invece di partire a martello sul nuovo task. Senza quella richiesta esplicita di double-check, l'agente avrebbe ripetuto lo stesso pattern.</p>
+<p>Per me <strong>Safety first</strong> vuol dire ormai anche due cose nuove: non dare risorse illimitate a un agente AI, e costringerlo a riassumere il piano prima di agire.</p>
+<hr>
+<p>Hai vissuto qualcosa di simile con un agente AI che esegue codice? Scrivimelo su <a href="https://www.linkedin.com/in/lucasacchi/">LinkedIn</a>. Sto raccogliendo casi per capire come stiamo evolvendo i nostri workflow di sviluppo quando il codice non lo scriviamo (e non lo lanciamo) più solo noi. Mi interessano in particolare:</p>
+<ul><li>Scenari in cui il <code>run_in_background</code> di Claude Code / Cursor / Aider ha causato problemi simili</li><li>Setup di limiti di risorse "preventivi" che hai messo per i tuoi script</li><li>Casi in cui un limite di risorse ti ha aiutato a trovare un bug invece di nasconderlo</li><li>Esperienze di bypass di Remote-WSL via SSH (tradeoff, gotcha)</li></ul>
+<p>Se ti piacciono i deep-dive Linux/networking come questo, sul mio <a href="https://www.youtube.com/@LucaSacchiNet">canale YouTube</a> ne trovi tanti, dalle basi CCNA al troubleshooting reale.</p>
+<p>Se sei nel mondo della formazione tecnica (Galdus, ITS Tech Talent Factory, scuole superiori, corsi aziendali), questa storia è perfetta per insegnare due cose insieme: <em>metodo</em> di troubleshooting e <em>disciplina</em> nell'uso degli agenti AI per il coding. Sono disponibile per workshop ad hoc su entrambi, scrivimi.</p>
+  </div>
+
+  <div class="article-footer-separator"></div>
+
+  <footer class="mb-0">
+    <div class="flex flex-wrap gap-4 items-center justify-between">
+      <a href="/" class="text-on-surface-variant hover:text-primary transition-colors font-label text-sm uppercase tracking-wider flex items-center gap-2">
+        <span class="material-symbols-outlined text-lg">arrow_back</span>
+        <span>Torna al Blog</span>
+      </a>
+      
+      <div class="flex gap-3">
+        <a class="text-on-surface-variant hover:text-[#0077b5] transition-colors" 
+           href="https://www.linkedin.com/shareArticle?mini=true&url=https://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/&title=8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code" 
+           target="_blank" 
+           rel="noopener noreferrer"
+           title="Share on LinkedIn"
+           aria-label="Share on LinkedIn">
+          <span class="material-symbols-outlined">work</span>
+        </a>
+        
+        <a class="text-on-surface-variant hover:text-primary transition-colors" 
+           href="mailto:?subject=8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code&body=8 ore di debug per scoprire che il bug non esisteva — caccia su WSL2, VS Code e Claude Code%0A%0Ahttps://lucasacchi.net/blog/wsl-claude-code-8-ore-debug/" 
+           title="Share via email"
+           aria-label="Share via email">
+          <span class="material-symbols-outlined">mail</span>
+        </a>
+        
+        <button class="text-on-surface-variant hover:text-primary transition-colors" 
+                id="copy-link-btn"
+                title="Copy link"
+                aria-label="Copy link">
+          <span class="material-symbols-outlined" id="copy-icon">link</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+  
+</article>
+
+</main>
+
+<footer class="bg-surface-container-low border-t border-outline-variant/20 mt-auto">
+<div class="max-w-7xl mx-auto px-6 md:px-12 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+<div class="space-y-2">
+<span class="font-label text-[10px] uppercase tracking-widest text-outline">Coordinates</span>
+<p class="font-body text-sm text-on-surface-variant">Viale Bligny 13/a<br/>Milano, IT</p>
+</div>
+<div class="space-y-2">
+<span class="font-label text-[10px] uppercase tracking-widest text-outline">Comm_Links</span>
+<div class="flex gap-4">
+<a class="text-on-surface-variant hover:text-[#0077b5] transition-colors" href="https://www.linkedin.com/in/lucasacchi/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+<span class="material-symbols-outlined">work</span>
+</a>
+<a class="text-on-surface-variant hover:text-[#ff0000] transition-colors" href="https://www.youtube.com/@lucasacchinet" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+<span class="material-symbols-outlined">smart_display</span>
+</a>
+</div>
+</div>
+<div class="space-y-2">
+<span class="font-label text-[10px] uppercase tracking-widest text-outline">Analytics</span>
+<p class="font-body text-xs text-on-surface-variant">Privacy-first analytics</p>
+</div>
+<div class="space-y-2">
+<span class="font-label text-[10px] uppercase tracking-widest text-outline">© LucaSacchi.net</span>
+<p class="font-body text-xs text-on-surface-variant">All Rights Reserved.</p>
+<div class="mt-4 flex gap-3 text-[9px]">
+<a href="https://www.iubenda.com/privacy-policy/47143821" class="iubenda-nostyle iubenda-noiframe iubenda-embed text-on-surface-variant hover:text-primary transition-colors" title="Privacy Policy">Privacy Policy</a>
+<span class="text-outline-variant/40">•</span>
+<a href="https://www.iubenda.com/privacy-policy/47143821/cookie-policy" class="iubenda-nostyle iubenda-noiframe iubenda-embed text-on-surface-variant hover:text-primary transition-colors" title="Cookie Policy">Cookie Policy</a>
+<span class="text-outline-variant/40">•</span>
+<a href="https://analytics.lucasacchi.net/index.php?module=CoreAdminHome&action=optOut&language=it" class="text-on-surface-variant hover:text-primary transition-colors" target="_blank" rel="noopener noreferrer" title="Opt-out from analytics">Opt-out</a>
+</div>
+</div>
+</div>
+</footer>
+
+<script>
+// Mobile menu toggle
+var mobileMenuBtn = document.getElementById('mobile-menu-btn');
+var mobileMenu = document.getElementById('mobile-menu');
+if (mobileMenuBtn && mobileMenu) {
+  mobileMenuBtn.addEventListener('click', function() {
+    mobileMenu.classList.toggle('hidden');
+  });
+}
+
+// Copy link button
+var copyLinkBtn = document.getElementById('copy-link-btn');
+var copyIcon = document.getElementById('copy-icon');
+if (copyLinkBtn && copyIcon) {
+  copyLinkBtn.addEventListener('click', function() {
+    navigator.clipboard.writeText(window.location.href).then(function() {
+      copyIcon.textContent = 'check';
+      setTimeout(function() {
+        copyIcon.textContent = 'link';
+      }, 2000);
+    });
+  });
+}
+</script>
+
+<script async src="/analytics.js"></script>
+<!-- Matomo (loaded only after iubenda consent) -->
+<script>
+(function() {
+  function loadMatomo() {
+    var _paq = window._paq = window._paq || [];
+    _paq.push(['trackPageView']);
+    _paq.push(['enableLinkTracking']);
+    var u="//analytics.lucasacchi.net/";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', '1']);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+  }
+  if (typeof _iub !== 'undefined' && _iub.csConfiguration) {
+    _iub.csConfiguration.callback = _iub.csConfiguration.callback || {};
+    _iub.csConfiguration.callback.onConsentGiven = function() {
+      if (typeof _iub.csConfiguration.callback.onConsentGiven._matomoLoaded === 'undefined') {
+        _iub.csConfiguration.callback.onConsentGiven._matomoLoaded = true;
+        loadMatomo();
+      }
+    };
+    if (_iub.areCookiesEnabled && _iub.areCookiesEnabled()) {
+      loadMatomo();
+    }
+  } else {
+    loadMatomo();
+  }
+})();
+</script>
+<!-- End Matomo Code -->
+
+<script type="text/javascript">
+(function (w,d) {
+  var loader = function () {
+    var s = d.createElement("script");
+    var tag = d.getElementsByTagName("script")[0];
+    s.src="https://cdn.iubenda.com/iubenda.js";
+    tag.parentNode.insertBefore(s,tag);
+  };
+  if(w.addEventListener){
+    w.addEventListener("load", loader, false);
+  }else if(w.attachEvent){
+    w.attachEvent("onload", loader);
+  }else{
+    w.onload = loader;
+  }
+})(window, document);
+</script>
+<!-- Policy Modal -->
+<div id="policy-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+  <div class="bg-surface rounded-none max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-outline-variant/20">
+    <div class="sticky top-0 bg-surface-container-low border-b border-outline-variant/20 flex justify-between items-center p-6">
+      <h2 class="text-xl font-headline font-bold text-on-surface" id="policy-modal-title"></h2>
+      <button id="policy-modal-close" class="text-on-surface-variant hover:text-on-surface transition-colors" aria-label="Close">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="p-6" id="policy-modal-content"></div>
+  </div>
+</div>
+<script>
+(function() {
+  const modal = document.getElementById('policy-modal');
+  const closeBtn = document.getElementById('policy-modal-close');
+  const modalTitle = document.getElementById('policy-modal-title');
+  const modalContent = document.getElementById('policy-modal-content');
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  function openPolicy(type) {
+    document.body.style.overflow = 'hidden';
+    if (type === 'privacy') {
+      modalTitle.textContent = 'Privacy Policy';
+      modalContent.innerHTML = '<iframe src="https://www.iubenda.com/privacy-policy/47143821/legal" style="width:100%;height:600px;border:none;" title="Privacy Policy"></iframe>';
+    } else if (type === 'cookie') {
+      modalTitle.textContent = 'Cookie Policy';
+      modalContent.innerHTML = '<iframe src="https://www.iubenda.com/privacy-policy/47143821/cookie-policy" style="width:100%;height:600px;border:none;" title="Cookie Policy"></iframe>';
+    }
+    modal.classList.remove('hidden');
+  }
+
+  window.openPolicy = openPolicy;
+  closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+  });
+})();
+</script>
+
+</body>
+</html>
