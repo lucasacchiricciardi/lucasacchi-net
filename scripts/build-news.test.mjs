@@ -51,7 +51,6 @@ This is the body of the test article.
         BUILD_NEWS_SRC: tmpRaw,
         BUILD_DIST: tmpDist,
         BUILD_SRC_HOME: join(ROOT, 'src', 'home'),
-        STRICT_FRONTMATTER: '0',
       },
     });
 
@@ -78,6 +77,8 @@ title: No Lang
 ---
 Body`);
 
+    // STRICT_FRONTMATTER='0': fixture intentionally omits `lang` to exercise the
+    // fallback path; strict validation would reject it before the assertion runs.
     execSync(`node ${SCRIPT}`, {
       cwd: ROOT,
       env: {
@@ -105,6 +106,8 @@ Body`);
 
     writeFileSync(join(tmpRaw, 'bare-article.md'), 'Just plain text.');
 
+    // STRICT_FRONTMATTER='0': fixture has no frontmatter at all to exercise
+    // the filename-fallback path; strict validation would reject it first.
     execSync(`node ${SCRIPT}`, {
       cwd: ROOT,
       env: {
@@ -132,9 +135,10 @@ Body`);
     const tmpDist = join(tmpDir, 'dist');
     mkdirSync(tmpRaw, { recursive: true });
 
-    writeFileSync(join(tmpRaw, 'a.md'), `---\ndate: 2026-01-01\n---\nA`);
-    writeFileSync(join(tmpRaw, 'b.md'), `---\ndate: 2026-03-01\n---\nB`);
-    writeFileSync(join(tmpRaw, 'c.md'), `---\ndate: 2026-02-01\n---\nC`);
+    const FM = (date) => `---\ntitle: Sort fixture ${date}\ndate: ${date}\ndescription: Sort fixture description\nlang: it\n---\n`;
+    writeFileSync(join(tmpRaw, 'a.md'), `${FM('2026-01-01')}A`);
+    writeFileSync(join(tmpRaw, 'b.md'), `${FM('2026-03-01')}B`);
+    writeFileSync(join(tmpRaw, 'c.md'), `${FM('2026-02-01')}C`);
 
     execSync(`node ${SCRIPT}`, {
       cwd: ROOT,
@@ -143,7 +147,6 @@ Body`);
         BUILD_NEWS_SRC: tmpRaw,
         BUILD_DIST: tmpDist,
         BUILD_SRC_HOME: join(ROOT, 'src', 'home'),
-        STRICT_FRONTMATTER: '0',
       },
     });
 
@@ -164,11 +167,15 @@ Body`);
 
     writeFileSync(join(tmpRaw, 'article-it.md'), `---
 title: Articolo Italiano
+date: 2026-01-10
+description: Fixture multilingue lato italiano
 lang: it
 ---
 Contenuto italiano`);
     writeFileSync(join(tmpRaw, 'article-en.md'), `---
 title: English Article
+date: 2026-01-10
+description: Multilingual fixture, English side
 lang: en
 ---
 English content`);
@@ -180,7 +187,6 @@ English content`);
         BUILD_NEWS_SRC: tmpRaw,
         BUILD_DIST: tmpDist,
         BUILD_SRC_HOME: join(ROOT, 'src', 'home'),
-        STRICT_FRONTMATTER: '0',
       },
     });
 
@@ -218,7 +224,6 @@ English content`);
         BUILD_NEWS_SRC: tmpRaw,
         BUILD_DIST: tmpDist,
         BUILD_SRC_HOME: join(ROOT, 'src', 'home'),
-        STRICT_FRONTMATTER: '0',
       },
     });
     const output = join(tmpDist, 'news', 'news-feed.json');
