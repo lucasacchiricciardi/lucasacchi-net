@@ -6,6 +6,7 @@ export const translations = {
     corsi: "Corsi",
     blog: "Blog",
     theLinuxFormula: "The Linux Formula",
+    testimonianze: "Testimonianze",
     contattami: "Contattami"
   },
   
