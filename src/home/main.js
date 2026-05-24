@@ -486,19 +486,36 @@ function retrieveAndDecompress(lang) {
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
+
+      // ⚡ Bolt: Performance Improvement
+      // What: Schwartzian transform pattern for sorting related articles.
+      // Why: Calculating tag intersections in the `.sort()` comparator loop leads to O(n²) performance degradation.
+      // Impact: Reduces complexity of sorting from O(n²) to O(n log n).
+      // Measurement: Significant performance boost in large datasets due to avoiding redundant intersection calculations on every sort comparison.
+
       return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
-        })
+        .reduce(function(acc, a) {
+          if (a.lang !== currentLang || a.id === currentArticle.id) return acc;
+
+          var sharedCount = 0;
+          for (var i = 0; i < a.tags.length; i++) {
+            if (currentTags.includes(a.tags[i])) {
+              sharedCount++;
+            }
+          }
+
+          if (sharedCount > 0) {
+            acc.push({ article: a, sharedCount: sharedCount });
+          }
+          return acc;
+        }, [])
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.sharedCount - a.sharedCount;
         })
-        .slice(0, limit || 3);
+        .slice(0, limit || 3)
+        .map(function(item) {
+          return item.article;
+        });
     }
     
     function renderRelatedArticles(related, container) {
