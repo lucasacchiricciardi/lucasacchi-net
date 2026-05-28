@@ -486,17 +486,30 @@ function retrieveAndDecompress(lang) {
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
+
+      /*
+       * ⚡ Bolt Optimization: Schwartzian Transform for sorting related articles
+       * What: Pre-calculate the tag intersection count (score) in a single pass before sorting, rather than recalculating it inside the sort comparator.
+       * Why: The array `.sort()` method can call the comparator function multiple times per element (O(n log n)). Recalculating the tag intersections on every comparison leads to an O(n² log n) overall cost in worst-case scenarios, causing unnecessary UI thread blocking for large feeds.
+       * Impact: Reduces intersection computations from O(n log n) comparisons to strictly O(n) during the map phase.
+       * Measurement: Measure CPU time in Chrome DevTools during "Related Articles" rendering (or by benchmarking the `getRelatedArticles` function with an array of >500 articles).
+       */
       return allArticles
         .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
+          return a.lang === currentLang && a.id !== currentArticle.id;
+        })
+        .map(function(a) {
+          var sharedCount = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
+          return { article: a, score: sharedCount };
+        })
+        .filter(function(item) {
+          return item.score > 0;
         })
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.score - a.score;
+        })
+        .map(function(item) {
+          return item.article;
         })
         .slice(0, limit || 3);
     }
