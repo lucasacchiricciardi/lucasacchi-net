@@ -483,22 +483,29 @@ function retrieveAndDecompress(lang) {
       updateButtonState();
     }
     
+    // ⚡ Bolt Optimization: Avoid O(N²) sorting overhead
+    // We use the Schwartzian transform (map -> sort -> unmap) to pre-calculate
+    // tag intersections in a single O(N) pass rather than inside the sort loop.
+    // Impact: Drastically reduces redundant array intersection calculations.
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
       return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
+        .map(function(a) {
+          if (a.lang !== currentLang || a.id === currentArticle.id) return null;
+          var sharedCount = a.tags ? a.tags.filter(function(t) { return currentTags.includes(t); }).length : 0;
+          return sharedCount > 0 ? { article: a, shared: sharedCount } : null;
+        })
+        .filter(function(item) {
+          return item !== null;
         })
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.shared - a.shared;
         })
-        .slice(0, limit || 3);
+        .slice(0, limit || 3)
+        .map(function(item) {
+          return item.article;
+        });
     }
     
     function renderRelatedArticles(related, container) {
