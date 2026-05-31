@@ -1,0 +1,3 @@
+## 2024-05-31 - [Array Sorting Overhead]
+**Learning:** Found an instance in `src/home/main.js` (`getRelatedArticles`) where tag intersections were being dynamically recalculated directly inside the `Array.sort()` comparator function. This leads to an exponential O(N²) increase in function calls since `sort()` can compare elements multiple times.
+**Action:** Applied the Schwartzian transform pattern (map -> sort -> map) to calculate the intersection size (`sharedCount`) once in an initial O(N) map pass before sorting. This keeps sorting efficient and dramatically reduces the number of array traversals. Will scan for other `.sort()` usages performing expensive operations within the comparator.
