@@ -486,17 +486,24 @@ function retrieveAndDecompress(lang) {
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
+
+      // ⚡ Bolt: Use Schwartzian transform (map -> sort -> map) for performance.
+      // Pre-calculates the shared tags length to avoid recalculating it multiple times
+      // inside the .sort() comparison function, changing O(N log N) complex work to O(N).
       return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
-        })
+        .reduce(function(acc, a) {
+          if (a.lang !== currentLang || a.id === currentArticle.id) return acc;
+          var sharedCount = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
+          if (sharedCount > 0) {
+            acc.push({ article: a, sharedCount: sharedCount });
+          }
+          return acc;
+        }, [])
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.sharedCount - a.sharedCount;
+        })
+        .map(function(item) {
+          return item.article;
         })
         .slice(0, limit || 3);
     }
