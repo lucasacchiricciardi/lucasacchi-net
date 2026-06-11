@@ -486,17 +486,31 @@ function retrieveAndDecompress(lang) {
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
+
+      /*
+       * ⚡ Bolt: Performance optimization
+       * Problem: Calculating tag intersection inside .sort() leads to O(N²) array sorting anti-pattern.
+       * Solution: Use Schwartzian transform (map -> sort -> unmap) to pre-calculate intersection length
+       *           once per element, resulting in an O(N) evaluation strategy.
+       */
       return allArticles
         .filter(function(a) {
           if (a.lang !== currentLang) return false;
           if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
+          return true; // We'll do the actual filtering in the map step below
+        })
+        .map(function(a) {
+          var sharedCount = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
+          return { article: a, shared: sharedCount };
+        })
+        .filter(function(item) {
+          return item.shared > 0;
         })
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.shared - a.shared;
+        })
+        .map(function(item) {
+          return item.article;
         })
         .slice(0, limit || 3);
     }
