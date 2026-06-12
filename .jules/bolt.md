@@ -1,0 +1,3 @@
+## 2026-06-12 - Schwartzian transform for O(N log N) sorting
+**Learning:** Recalculating metrics (e.g., tag intersections) directly inside an array `.sort()` comparator loop causes an O(N²) performance degradation, as the comparator is repeatedly executed. In `src/home/main.js`, `getRelatedArticles` recalculated the same tag intersections multiple times per item.
+**Action:** Use the Schwartzian transform pattern (map -> sort -> unmap) to pre-calculate expensive operations during a single O(N) pass. In JavaScript ES5, this is achieved by mapping the array into `{item, metric}` objects, sorting based on `metric`, and mapping back to just the `item`.
