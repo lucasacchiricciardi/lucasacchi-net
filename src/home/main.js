@@ -483,22 +483,33 @@ function retrieveAndDecompress(lang) {
       updateButtonState();
     }
     
+    // ⚡ Bolt: Performance Optimization
+    // Problem: Recalculating tag intersections inside `.sort()` led to O(N²) degradation.
+    // Solution: Implement Schwartzian transform (map -> sort -> unmap) to pre-calculate
+    // intersections in a single O(N) pass, reducing time complexity to O(N log N).
+    // Expected impact: Faster related articles computation for large datasets.
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
       return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
-        })
+        .reduce(function(acc, a) {
+          if (a.lang !== currentLang || a.id === currentArticle.id) return acc;
+          var sharedCount = 0;
+          for (var i = 0; i < a.tags.length; i++) {
+            if (currentTags.includes(a.tags[i])) sharedCount++;
+          }
+          if (sharedCount > 0) {
+            acc.push({ article: a, score: sharedCount });
+          }
+          return acc;
+        }, [])
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.score - a.score;
         })
-        .slice(0, limit || 3);
+        .slice(0, limit || 3)
+        .map(function(item) {
+          return item.article;
+        });
     }
     
     function renderRelatedArticles(related, container) {
