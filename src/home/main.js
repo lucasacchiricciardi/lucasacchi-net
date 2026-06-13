@@ -486,19 +486,28 @@ function retrieveAndDecompress(lang) {
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
-      return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
-        })
-        .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
-        })
-        .slice(0, limit || 3);
+
+      // ⚡ Bolt: Optimize related articles sorting using Schwartzian transform
+      // Maps articles to an object containing the article and its shared tag count,
+      // avoiding O(N log N) recalculation inside the sort loop.
+      var mapped = [];
+      for (var i = 0; i < allArticles.length; i++) {
+        var a = allArticles[i];
+        if (a.lang === currentLang && a.id !== currentArticle.id) {
+          var sharedCount = 0;
+          for (var j = 0; j < a.tags.length; j++) {
+            if (currentTags.includes(a.tags[j])) sharedCount++;
+          }
+          if (sharedCount > 0) {
+            mapped.push({ article: a, shared: sharedCount });
+          }
+        }
+      }
+
+      return mapped
+        .sort(function(a, b) { return b.shared - a.shared; })
+        .slice(0, limit || 3)
+        .map(function(item) { return item.article; });
     }
     
     function renderRelatedArticles(related, container) {
