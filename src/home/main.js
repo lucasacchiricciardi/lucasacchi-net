@@ -65,7 +65,7 @@ if (document.readyState === 'loading') {
     }
 
      var STORAGE_KEYS = {
-       ARTICLES: function(lang) { return 'lsn_articles_' + lang; },
+       ARTICLES: 'lsn_articles',
        LANG: 'lsn_lang',
        HASH: 'lsn_hash',
        VERSION: 'lsn_version',
@@ -73,33 +73,41 @@ if (document.readyState === 'loading') {
        FEED_VERSION: 'lsn_feed_version'
      };
 
-    function compressAndStore(lang, articles) {
+    // Performance Optimization: The worker sends the full dataset containing all articles for all languages.
+    // Instead of compressing and storing it redundantly under multiple language-specific keys,
+    // we now store it exactly once under a single shared key, reducing CPU time and localStorage quota usage.
+    function compressAndStore(articles) {
       try {
         var articlesJson = JSON.stringify(articles);
         var compressed = LZString.compressToBase64(articlesJson);
-        localStorage.setItem(STORAGE_KEYS.ARTICLES(lang), compressed);
+        localStorage.setItem(STORAGE_KEYS.ARTICLES, compressed);
       } catch (e) {
         // Silent fail
       }
     }
 
-function retrieveAndDecompress(lang) {
+function retrieveAndDecompress() {
   try {
-    // Try to get articles for requested language
-    var compressed = localStorage.getItem(STORAGE_KEYS.ARTICLES(lang));
+    // Try to get articles from unified storage key
+    var compressed = localStorage.getItem(STORAGE_KEYS.ARTICLES);
     if (compressed) {
       var decompressed = LZString.decompressFromBase64(compressed);
       return decompressed ? JSON.parse(decompressed) : null;
     }
     
-    // If not found, try to get articles from ANY language storage key
-    // (since all language keys contain the full articles dataset)
+    // If not found, try to migrate from legacy language-specific keys
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      if (key.startsWith('tlf_articles_')) {
+      if (key && (key.startsWith('lsn_articles_') || key.startsWith('tlf_articles_'))) {
         compressed = localStorage.getItem(key);
         if (compressed) {
           var decompressed = LZString.decompressFromBase64(compressed);
+          // Migrate to the new unified key so offline cache isn't lost
+          try {
+            localStorage.setItem(STORAGE_KEYS.ARTICLES, compressed);
+          } catch(e) {}
+          // Clear the legacy key now that we've migrated it
+          localStorage.removeItem(key);
           return decompressed ? JSON.parse(decompressed) : null;
         }
       }
@@ -107,7 +115,7 @@ function retrieveAndDecompress(lang) {
     
     return null;
   } catch (e) {
-    localStorage.removeItem(STORAGE_KEYS.ARTICLES(lang));
+    localStorage.removeItem(STORAGE_KEYS.ARTICLES);
     return null;
   }
 }
@@ -128,9 +136,16 @@ function retrieveAndDecompress(lang) {
       localStorage.setItem(STORAGE_KEYS.FEED_VERSION, version);
     }
 
-    function clearArticleStorage(lang) {
-      localStorage.removeItem(STORAGE_KEYS.ARTICLES(lang));
+    function clearArticleStorage() {
+      localStorage.removeItem(STORAGE_KEYS.ARTICLES);
       localStorage.removeItem(STORAGE_KEYS.HASH);
+      // Clean up any legacy keys
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var key = localStorage.key(i);
+        if (key && (key.startsWith('lsn_articles_') || key.startsWith('tlf_articles_'))) {
+          localStorage.removeItem(key);
+        }
+      }
     }
 
     function handleMigration() {
@@ -151,7 +166,7 @@ function retrieveAndDecompress(lang) {
      function initializeOfflineFirst() {
        handleMigration();
        try {
-         var storedArticles = retrieveAndDecompress(currentLang);
+         var storedArticles = retrieveAndDecompress();
          if (storedArticles && storedArticles.length > 0) {
            allArticles = storedArticles;
            var filteredArticles = storedArticles.filter(function(article) { return article.lang === currentLang; });
@@ -586,7 +601,7 @@ function retrieveAndDecompress(lang) {
           var previousHash = localStorage.getItem(STORAGE_KEYS.HASH);
           var isNewArticles = previousHash && previousHash !== msg.hash;
 
-          compressAndStore(currentLang, msg.data);
+          compressAndStore(msg.data);
           if (msg.hash) storeHash(msg.hash);
           if (msg.version) storeVersion(msg.version);
           allArticles = msg.data;
@@ -604,7 +619,7 @@ function retrieveAndDecompress(lang) {
       renderArticles(filteredArticles);
     } else if (msg.type === 'version-mismatch') {
       // Clear local cache and reload
-      clearArticleStorage(currentLang);
+      clearArticleStorage();
       storeVersion(msg.newVersion);
     }
       } catch (err) {
