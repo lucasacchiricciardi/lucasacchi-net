@@ -493,10 +493,17 @@ function retrieveAndDecompress(lang) {
           var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
           return shared.length > 0;
         })
+        // ⚡ Bolt: Schwartzian transform optimization. Pre-calculate tag intersections
+        // to avoid O(N²) degradation in the .sort() comparator loop.
+        .map(function(a) {
+          var sharedCount = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
+          return { article: a, sharedCount: sharedCount };
+        })
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.sharedCount - a.sharedCount;
+        })
+        .map(function(item) {
+          return item.article;
         })
         .slice(0, limit || 3);
     }
