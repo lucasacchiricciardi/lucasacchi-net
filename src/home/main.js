@@ -65,7 +65,7 @@ if (document.readyState === 'loading') {
     }
 
      var STORAGE_KEYS = {
-       ARTICLES: function(lang) { return 'lsn_articles_' + lang; },
+       ARTICLES: 'lsn_articles',
        LANG: 'lsn_lang',
        HASH: 'lsn_hash',
        VERSION: 'lsn_version',
@@ -73,41 +73,66 @@ if (document.readyState === 'loading') {
        FEED_VERSION: 'lsn_feed_version'
      };
 
-    function compressAndStore(lang, articles) {
+    function compressAndStore(articles) {
       try {
         var articlesJson = JSON.stringify(articles);
         var compressed = LZString.compressToBase64(articlesJson);
-        localStorage.setItem(STORAGE_KEYS.ARTICLES(lang), compressed);
+        localStorage.setItem(STORAGE_KEYS.ARTICLES, compressed);
       } catch (e) {
         // Silent fail
       }
     }
 
-function retrieveAndDecompress(lang) {
+function retrieveAndDecompress() {
   try {
-    // Try to get articles for requested language
-    var compressed = localStorage.getItem(STORAGE_KEYS.ARTICLES(lang));
+    // Optimization: The offline article dataset is now stored exactly once under a single shared
+    // localStorage key ('lsn_articles') rather than redundantly per-language. This saves storage quota
+    // and CPU cycles, as the payload already contains articles for all languages.
+    var compressed = localStorage.getItem(STORAGE_KEYS.ARTICLES);
     if (compressed) {
       var decompressed = LZString.decompressFromBase64(compressed);
       return decompressed ? JSON.parse(decompressed) : null;
     }
     
-    // If not found, try to get articles from ANY language storage key
-    // (since all language keys contain the full articles dataset)
+    // Migration: find any legacy language-specific keys
+    var legacyKeyToMigrate = null;
+    var keysToRemove = [];
+
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      if (key.startsWith('tlf_articles_')) {
-        compressed = localStorage.getItem(key);
-        if (compressed) {
-          var decompressed = LZString.decompressFromBase64(compressed);
-          return decompressed ? JSON.parse(decompressed) : null;
+      if (key && (key.startsWith('lsn_articles_') || key.startsWith('tlf_articles_'))) {
+        keysToRemove.push(key);
+        if (!compressed) {
+          // Keep the first valid compressed string to migrate it
+          var c = localStorage.getItem(key);
+          if (c) {
+             compressed = c;
+             legacyKeyToMigrate = key;
+          }
         }
       }
     }
     
+    if (compressed && legacyKeyToMigrate) {
+      var decompressed = LZString.decompressFromBase64(compressed);
+      if (decompressed) {
+        // Clean up all old orphaned language keys FIRST to free up quota before writing
+        for (var k = 0; k < keysToRemove.length; k++) {
+          localStorage.removeItem(keysToRemove[k]);
+        }
+
+        // Write to new key now that quota is freed up
+        localStorage.setItem(STORAGE_KEYS.ARTICLES, compressed);
+
+        return JSON.parse(decompressed);
+      }
+    }
+
     return null;
   } catch (e) {
-    localStorage.removeItem(STORAGE_KEYS.ARTICLES(lang));
+    console.warn('Cache error:', e);
+    // Clear potentially corrupted cache
+    localStorage.removeItem(STORAGE_KEYS.ARTICLES);
     return null;
   }
 }
@@ -128,8 +153,8 @@ function retrieveAndDecompress(lang) {
       localStorage.setItem(STORAGE_KEYS.FEED_VERSION, version);
     }
 
-    function clearArticleStorage(lang) {
-      localStorage.removeItem(STORAGE_KEYS.ARTICLES(lang));
+    function clearArticleStorage() {
+      localStorage.removeItem(STORAGE_KEYS.ARTICLES);
       localStorage.removeItem(STORAGE_KEYS.HASH);
     }
 
@@ -151,7 +176,7 @@ function retrieveAndDecompress(lang) {
      function initializeOfflineFirst() {
        handleMigration();
        try {
-         var storedArticles = retrieveAndDecompress(currentLang);
+         var storedArticles = retrieveAndDecompress();
          if (storedArticles && storedArticles.length > 0) {
            allArticles = storedArticles;
            var filteredArticles = storedArticles.filter(function(article) { return article.lang === currentLang; });
@@ -586,7 +611,7 @@ function retrieveAndDecompress(lang) {
           var previousHash = localStorage.getItem(STORAGE_KEYS.HASH);
           var isNewArticles = previousHash && previousHash !== msg.hash;
 
-          compressAndStore(currentLang, msg.data);
+          compressAndStore(msg.data);
           if (msg.hash) storeHash(msg.hash);
           if (msg.version) storeVersion(msg.version);
           allArticles = msg.data;
@@ -604,7 +629,7 @@ function retrieveAndDecompress(lang) {
       renderArticles(filteredArticles);
     } else if (msg.type === 'version-mismatch') {
       // Clear local cache and reload
-      clearArticleStorage(currentLang);
+      clearArticleStorage();
       storeVersion(msg.newVersion);
     }
       } catch (err) {
