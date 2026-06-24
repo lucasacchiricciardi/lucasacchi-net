@@ -483,22 +483,38 @@ function retrieveAndDecompress(lang) {
       updateButtonState();
     }
     
+    // ⚡ Bolt Optimization: Use Schwartzian transform to avoid O(N²) calculations inside sort
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
-      return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
-        })
-        .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
-        })
-        .slice(0, limit || 3);
+
+      // 1. Map: Filter and calculate shared tags count in O(N)
+      var mapped = [];
+      for (var i = 0; i < allArticles.length; i++) {
+        var a = allArticles[i];
+        if (a.lang === currentLang && a.id !== currentArticle.id) {
+          var sharedCount = 0;
+          for (var j = 0; j < a.tags.length; j++) {
+            if (currentTags.includes(a.tags[j])) sharedCount++;
+          }
+          if (sharedCount > 0) {
+            mapped.push({ article: a, shared: sharedCount });
+          }
+        }
+      }
+
+      // 2. Sort: Simple integer comparison based on pre-calculated metric
+      mapped.sort(function(a, b) {
+        return b.shared - a.shared;
+      });
+
+      // 3. Unmap & Slice: Extract article object up to limit
+      var limitNum = limit || 3;
+      var result = [];
+      for (var k = 0; k < Math.min(mapped.length, limitNum); k++) {
+        result.push(mapped[k].article);
+      }
+      return result;
     }
     
     function renderRelatedArticles(related, container) {
