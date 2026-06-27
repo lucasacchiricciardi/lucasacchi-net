@@ -1,0 +1,3 @@
+## 2024-05-18 - [Schwartzian Transform for Sorting Arrays]
+**Learning:** [Recalculating expensive operations (like filtering shared tags) directly inside an array `.sort()` comparator loop leads to severe O(N²) performance degradation, as the comparator is called repeatedly `O(N log N)` times for overlapping pairs during sorting.]
+**Action:** [Use the Schwartzian transform pattern (map -> sort -> unmap) to pre-calculate expensive metrics once per item in a single O(N) pass before the sort loop, storing them in temporary objects, then sort on those pre-calculated fields, and map back to the original objects.]
