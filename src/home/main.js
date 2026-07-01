@@ -398,10 +398,22 @@ function retrieveAndDecompress(lang) {
       }
       return allArticles.filter(function(a) {
         if (a.lang !== currentLang) return false;
-        var title = (a.title || '').toLowerCase();
-        var content = (a.content || '').toLowerCase();
-        var tags = (a.tags || []).join(' ').toLowerCase();
-        return title.includes(q) || content.includes(q) || tags.includes(q);
+
+        // ⚡ Bolt Performance Optimization: Short-circuit logic for faster filtering.
+        // O(1) Check title first (shortest string)
+        if (a.title && a.title.toLowerCase().indexOf(q) !== -1) return true;
+
+        // O(K) Check tags individually (shorter strings than content) without .join() concatenation
+        if (a.tags && a.tags.length > 0) {
+          for (var i = 0; i < a.tags.length; i++) {
+            if (a.tags[i].toLowerCase().indexOf(q) !== -1) return true;
+          }
+        }
+
+        // O(N) Check content last (longest string)
+        if (a.content && a.content.toLowerCase().indexOf(q) !== -1) return true;
+
+        return false;
       });
     }
     
