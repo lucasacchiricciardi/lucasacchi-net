@@ -398,10 +398,20 @@ function retrieveAndDecompress(lang) {
       }
       return allArticles.filter(function(a) {
         if (a.lang !== currentLang) return false;
-        var title = (a.title || '').toLowerCase();
-        var content = (a.content || '').toLowerCase();
-        var tags = (a.tags || []).join(' ').toLowerCase();
-        return title.includes(q) || content.includes(q) || tags.includes(q);
+
+        // ⚡ Bolt Optimization: Early returns for shorter strings before checking full content
+        if (a.title && a.title.toLowerCase().includes(q)) return true;
+
+        // Check individual tags without .join() concatenation
+        if (a.tags) {
+          for (var i = 0; i < a.tags.length; i++) {
+            if (a.tags[i].toLowerCase().includes(q)) return true;
+          }
+        }
+
+        if (a.content && a.content.toLowerCase().includes(q)) return true;
+
+        return false;
       });
     }
     
@@ -486,19 +496,33 @@ function retrieveAndDecompress(lang) {
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
+
+      // ⚡ Bolt Optimization: Use Schwartzian transform (map -> sort -> unmap) to avoid
+      // O(N^2) complexity by calculating shared tag intersections exactly once per article.
       return allArticles
         .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
+          return a.lang === currentLang && a.id !== currentArticle.id;
+        })
+        .map(function(a) {
+          // Pre-calculate shared tags count exactly once
+          var sharedCount = 0;
+          if (a.tags) {
+            for (var i = 0; i < a.tags.length; i++) {
+              if (currentTags.includes(a.tags[i])) sharedCount++;
+            }
+          }
+          return { article: a, sharedCount: sharedCount };
+        })
+        .filter(function(item) {
+          return item.sharedCount > 0;
         })
         .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
+          return b.sharedCount - a.sharedCount;
         })
-        .slice(0, limit || 3);
+        .slice(0, limit || 3)
+        .map(function(item) {
+          return item.article;
+        });
     }
     
     function renderRelatedArticles(related, container) {
