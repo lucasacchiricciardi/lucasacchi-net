@@ -1,0 +1,3 @@
+## 2024-07-02 - O(N²) Sorting Anti-pattern in Client-side Search/Filter
+**Learning:** Found a severe O(N²) complexity in array sorting due to the recalculation of expensive operations (e.g., tag intersections) repeatedly inside the `.sort()` comparator loop, especially for large lists of articles. Also, using string concatenation (`.join(' ')`) on tags instead of short-circuiting check loops decreases search speed.
+**Action:** Use early returns (short-circuit logic) checking shorter strings (e.g. titles, tags arrays) before longer fields in search. Apply the Schwartzian transform (map -> sort -> unmap) to calculate expensive metrics exactly once prior to sorting, turning an O(N²) calculation into an O(N) calculation.
