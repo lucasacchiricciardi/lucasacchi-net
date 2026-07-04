@@ -1,0 +1,3 @@
+## 2024-05-18 - [Optimization] Short-circuit array search logic
+**Learning:** Found an optimization opportunity in the search implementation for articles (`filterArticles`), which checked the longer article content before stopping to check if the substring is present. Also used array joining overhead for strings.
+**Action:** Always short-circuit logical condition sequences in client-side search loops by evaluating shorter string checks (such as tags and titles) and early-returning before analyzing very long strings like full document contents. This dramatically lowers worst-case execution time and CPU churn per keypress.

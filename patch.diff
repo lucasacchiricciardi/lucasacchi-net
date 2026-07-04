@@ -1,0 +1,21 @@
+--- src/home/main.js
++++ src/home/main.js
+@@ -348,9 +348,15 @@
+       }
+       return allArticles.filter(function(a) {
+         if (a.lang !== currentLang) return false;
+         var title = (a.title || '').toLowerCase();
+-        var content = (a.content || '').toLowerCase();
+-        var tags = (a.tags || []).join(' ').toLowerCase();
+-        return title.includes(q) || content.includes(q) || tags.includes(q);
++        if (title.includes(q)) return true;
++
++        var tags = a.tags || [];
++        for (var i = 0; i < tags.length; i++) {
++          if (tags[i].toLowerCase().includes(q)) return true;
++        }
++
++        var content = (a.content || '').toLowerCase();
++        return content.includes(q);
+       });
+     }
