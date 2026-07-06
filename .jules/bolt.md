@@ -1,0 +1,3 @@
+## 2024-05-18 - Client-Side Array Optimization
+**Learning:** Found O(N²) degradation inside `array.sort()` loops due to inline tag intersection recalculations. Also observed performance overhead in `filterArticles` due to eager string operations (`.join(' ')`) on all fields instead of using short-circuit logic (checking small strings like title before large text blocks).
+**Action:** Use the Schwartzian transform (map -> sort -> unmap) pattern to pre-calculate expensive operations once for sorting arrays. For search filters, leverage early returns (short-circuit logic) and avoid eager string concats to substantially improve speed.

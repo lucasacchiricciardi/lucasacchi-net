@@ -391,6 +391,8 @@ function retrieveAndDecompress(lang) {
       };
     }
 
+    // ⚡ Bolt Optimization: Added short-circuit logic to avoid expensive string operations
+    // We check shorter strings (title, individual tags) before longer text (content).
     function filterArticles(query) {
       var q = query.toLowerCase().trim();
       if (!q) {
@@ -399,9 +401,15 @@ function retrieveAndDecompress(lang) {
       return allArticles.filter(function(a) {
         if (a.lang !== currentLang) return false;
         var title = (a.title || '').toLowerCase();
+        if (title.includes(q)) return true;
+
+        var tags = a.tags || [];
+        for (var i = 0; i < tags.length; i++) {
+          if (tags[i].toLowerCase().includes(q)) return true;
+        }
+
         var content = (a.content || '').toLowerCase();
-        var tags = (a.tags || []).join(' ').toLowerCase();
-        return title.includes(q) || content.includes(q) || tags.includes(q);
+        return content.includes(q);
       });
     }
     
@@ -483,22 +491,25 @@ function retrieveAndDecompress(lang) {
       updateButtonState();
     }
     
+    // ⚡ Bolt Optimization: Implemented Schwartzian transform (map -> sort -> unmap)
+    // Avoids O(N²) recalculation of tag intersections inside the .sort() comparator.
     function getRelatedArticles(currentArticle, limit) {
       if (!currentArticle || !currentArticle.tags || currentArticle.tags.length === 0) return [];
       var currentTags = currentArticle.tags;
-      return allArticles
-        .filter(function(a) {
-          if (a.lang !== currentLang) return false;
-          if (a.id === currentArticle.id) return false;
-          var shared = a.tags.filter(function(t) { return currentTags.includes(t); });
-          return shared.length > 0;
-        })
-        .sort(function(a, b) {
-          var aShared = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          var bShared = b.tags.filter(function(t) { return currentTags.includes(t); }).length;
-          return bShared - aShared;
-        })
-        .slice(0, limit || 3);
+
+      var related = allArticles.map(function(a) {
+        if (a.lang !== currentLang || a.id === currentArticle.id) {
+          return { article: a, score: 0 };
+        }
+        var score = a.tags.filter(function(t) { return currentTags.includes(t); }).length;
+        return { article: a, score: score };
+      });
+
+      return related
+        .filter(function(item) { return item.score > 0; })
+        .sort(function(a, b) { return b.score - a.score; })
+        .slice(0, limit || 3)
+        .map(function(item) { return item.article; });
     }
     
     function renderRelatedArticles(related, container) {
