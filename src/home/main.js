@@ -398,10 +398,18 @@ function retrieveAndDecompress(lang) {
       }
       return allArticles.filter(function(a) {
         if (a.lang !== currentLang) return false;
+
+        // Optimize search: use early returns and check short strings first
         var title = (a.title || '').toLowerCase();
+        if (title.includes(q)) return true;
+
+        var tags = a.tags || [];
+        for (var i = 0; i < tags.length; i++) {
+          if (tags[i].toLowerCase().includes(q)) return true;
+        }
+
         var content = (a.content || '').toLowerCase();
-        var tags = (a.tags || []).join(' ').toLowerCase();
-        return title.includes(q) || content.includes(q) || tags.includes(q);
+        return content.includes(q);
       });
     }
     
